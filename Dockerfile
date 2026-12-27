@@ -1,26 +1,13 @@
-# Use an official Python runtime as a parent image
-FROM python:3.8
+FROM python:3.12-slim
 
-# Set the working directory in the container
 WORKDIR /app
 
-# Copy only the requirements file first to leverage Docker cache
+# Copy only the requirements first to leverage the Docker cache
 COPY requirements.txt .
-
-# Install any needed packages specified in requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy the rest of the application code into the container
-COPY . /app
+COPY . .
 
-# Make port 5000 available to the world outside this container
 EXPOSE 5000
 
-# Define environment variable
-ENV NAME World
-
-# run the command python
-ENTRYPOINT [ “python” ]     
-
-# and pass in the argument app.py
-CMD [ “app.py” ]
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "app:app"]

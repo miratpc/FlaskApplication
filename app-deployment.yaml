@@ -14,7 +14,8 @@ spec:
     spec:
       containers:
       - name: flask-app-container
-        image: ain-project:latest 
+        image: ain-project:latest
+        imagePullPolicy: IfNotPresent  # image is built locally
         ports:
         - containerPort: 5000
         env:
@@ -23,6 +24,11 @@ spec:
             configMapKeyRef:
               name: flask-app-configmap 
               key: MONGODB_URI
+        - name: SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: flask-app-secret
+              key: SECRET_KEY
         resources:
           limits:
             cpu: "1"

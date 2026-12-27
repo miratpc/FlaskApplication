@@ -1,50 +1,58 @@
-# Using MongoDB on Kubernetes for a Containerized Python Application with Flask
+# Bookstore App: Flask + MongoDB on Kubernetes
 
-## Abstract
-This project demonstrates the development, deployment, and containerization of a Python Flask application that interacts with MongoDB on a Kubernetes cluster. The solution uses Docker for containerization and Kubernetes for orchestration, providing a scalable architecture for a bookshop database.
+A bookstore management app with full CRUD, built with Flask and MongoDB, containerized with Docker and deployed on Kubernetes.
 
-## Task 1: MongoDB Deployment
+```mermaid
+flowchart LR
+    U[Browser] --> FS[flask-service<br/>NodePort]
+    FS --> F[Flask Deployment]
+    F -->|mongo-service:27017| M[(MongoDB StatefulSet)]
+    M --- V[1Gi persistent volume]
+    C[ConfigMap: MONGODB_URI] -.-> F
+    S[Secret: SECRET_KEY] -.-> F
+```
 
-### MongoDB StatefulSet
-I deployed MongoDB using Kubernetes StatefulSet to ensure stateful operation and data persistence.
-- **Replicas**: 1 MongoDB pod
-- **ServiceName**: `mongodb`
-- **VolumeClaimTemplates**: Storage provision of 1GB
+## Tech stack
 
-### MongoDB Service
-A Kubernetes service (`mongo-service.yaml`) was created to provide access to the MongoDB instance.
-- **Protocol**: TCP
-- **Port**: 27017
+Python, Flask, Flask-WTF, PyMongo, MongoDB, Docker, Kubernetes, Bootstrap
 
-## Task 2: Develop Python Application
+## Project structure
 
-### Flask Application Overview
-This bookstore management system performs CRUD operations on a MongoDB database using Flask.
-- **app.py**: Initializes Flask and connects to MongoDB via PyMongo.
-- **routes.py**: Defines URL routes for book management.
-- **model.py**: Contains the `Book` class for data modeling.
-- **forms.py**: Defines forms for adding, editing, and deleting books.
+| File | Purpose |
+| --- | --- |
+| `app.py` | Creates the Flask app and the MongoDB connection |
+| `routes.py` | List, view, add, edit and delete pages |
+| `model.py`, `forms.py` | Book model and validated forms with CSRF protection |
+| `Dockerfile` | Container image, served with Gunicorn |
+| `mongo-statefulset.yaml`, `mongo-service.yaml` | MongoDB with persistent storage and a stable DNS name |
+| `app-deployment.yaml`, `flask-service.yaml` | The Flask app and its external access |
+| `flask-app-configmap.yaml` | Connection string |
 
-### Docker Containerization
-The Python Flask app was containerized using Docker.
-- **Dockerfile**: Specifies the base image and dependencies.
-- **Port**: 5000
+## Run on Kubernetes (Minikube)
 
-## Task 3: Kubernetes Deployment
+```bash
+minikube start
+minikube image build -t ain-project:latest .
 
-The Python application was deployed on Kubernetes using the following files:
-- `app-deployment.yaml`
-- `flask-app-configmap.yaml`
-- `mongo-service.yaml`
-- `mongo-statefulset.yaml`
+kubectl create secret generic flask-app-secret --from-literal=SECRET_KEY="choose-a-long-random-value"
+kubectl apply -f mongo-service.yaml -f mongo-statefulset.yaml
+kubectl apply -f flask-app-configmap.yaml -f app-deployment.yaml -f flask-service.yaml
 
-### ConfigMaps
-Kubernetes ConfigMaps were used for configuration management, enabling a clean separation of concerns.
+minikube service flask-service
+```
 
-## Task 4: Service Discovery
+## Run locally
 
-Kubernetes Services were utilized for dynamic communication between Flask and MongoDB.
-- **MongoDB Service**: Exposes MongoDB for the Flask app using the DNS name `mongo-service`.
+Requires a MongoDB instance on `localhost:27017`, or set `MONGODB_URI`.
 
-## Conclusion
-This project demonstrates a scalable, containerized Python Flask application with MongoDB using Kubernetes. It leverages Docker for containerization and Kubernetes for dynamic orchestration, showcasing modern microservice deployment strategies.
+```bash
+pip install -r requirements.txt
+flask run
+```
+
+## Configuration
+
+| Variable | Default |
+| --- | --- |
+| `MONGODB_URI` | `mongodb://localhost:27017/` |
+| `SECRET_KEY` | Development-only value; always set it when deploying |

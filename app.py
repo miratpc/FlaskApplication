@@ -1,21 +1,13 @@
+import os
+
 from flask import Flask
 from pymongo import MongoClient
 
-
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'mysecretkey'
+app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "dev-only-secret")
 
+client = MongoClient(os.getenv("MONGODB_URI", "mongodb://localhost:27017/"))
+collection = client["bookstore_db"]["books"]
 
-# Connect to MongoDB
-connection_string = "mongodb://localhost:27017/"
-client = MongoClient(connection_string)  
-db = client["bookstore_db"]  
-collection = db["bookstore_db"]  
-
-from routes import *
-
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", debug=True)
-
-    
+# Imported last because routes.py needs `app` and `collection`
+import routes  # noqa: E402,F401

@@ -1,135 +1,82 @@
-# routes.py
+from datetime import datetime, timezone
+
+from bson import ObjectId
+from bson.errors import InvalidId
+from flask import abort, flash, redirect, render_template, url_for
 
 from app import app, collection
-from flask import render_template, redirect, url_for, flash, request, jsonify
-from datetime import datetime
-from forms import AddBookForm, EditBookForm, DeleteBookForm
-from bson import ObjectId  # Import ObjectId
+from forms import AddBookForm, DeleteBookForm, EditBookForm
+from model import Book
 
-@app.route('/')
-@app.route('/index')
+
+def get_book_or_404(book_id):
+    try:
+        book = collection.find_one({"_id": ObjectId(book_id)})
+    except InvalidId:
+        book = None
+    if book is None:
+        abort(404)
+    return book
+
+
+@app.route("/")
+@app.route("/index")
 def index():
-    books = list(collection.find())
-    return render_template('index.html', books=books)
+    return render_template("index.html", books=list(collection.find()))
 
-@app.route('/add', methods=['GET', 'POST'])
+
+@app.route("/book/<string:book_id>")
+def view(book_id):
+    return render_template("view.html", book=get_book_or_404(book_id))
+
+
+@app.route("/add", methods=["GET", "POST"])
 def add():
     form = AddBookForm()
 
     if form.validate_on_submit():
-        isbn = form.isbn.data
-        title = form.title.data
-        year = form.year.data
-        price = form.price.data
-        page = form.page.data
-        category = form.category.data
-        coverPhoto = form.coverPhoto.data
-        publisher = form.publisher.data
-        author = form.author.data
+        book = Book(
+            isbn=form.isbn.data,
+            title=form.title.data,
+            year=form.year.data,
+            price=form.price.data,
+            page=form.page.data,
+            category=form.category.data,
+            coverPhoto=form.coverPhoto.data,
+            publisher=form.publisher.data,
+            author=form.author.data,
+        )
+        collection.insert_one({**book.to_dict(), "date": datetime.now(timezone.utc)})
+        flash("The book was added to the database.")
+        return redirect(url_for("index"))
 
-        date = datetime.utcnow()
-        collection.insert_one({
-            "isbn": isbn,
-            "title": title,
-            "year": year,
-            "price": price,
-            "page": page,
-            "category": category,
-            "coverPhoto": coverPhoto,
-            "publisher": publisher,
-            "author": author,
-            "date": date
-        })
+    return render_template("add.html", form=form)
 
-        flash('The book was added to the database.')
-        return redirect(url_for('index'))
 
-    return render_template('add.html', form=form)
-
-@app.route('/edit/<string:book_id>', methods=['GET', 'POST'])
+@app.route("/edit/<string:book_id>", methods=["GET", "POST"])
 def edit(book_id):
-    book = collection.find_one({"_id": ObjectId(book_id)})
+    book = get_book_or_404(book_id)
     form = EditBookForm()
 
-    if book:
-        if form.validate_on_submit():
-            title = form.title.data
-            date = datetime.utcnow()
-            collection.update_one({"_id": ObjectId(book_id)}, {"$set": {"title": title, "date": date}})
-            flash('The book in the database was updated.')
-            return redirect(url_for('index'))
-        form.title.data = book['title']
-        return render_template('edit.html', form=form, book_id=book_id, book=book)  # Pass 'book' variable to the template
-    else:
-        flash('The book ID is not in the database.')
-        return redirect(url_for('index'))
+    if form.validate_on_submit():
+        collection.update_one(
+            {"_id": book["_id"]},
+            {"$set": {"title": form.title.data, "date": datetime.now(timezone.utc)}},
+        )
+        flash("The book in the database was updated.")
+        return redirect(url_for("index"))
+
+    return render_template("edit.html", form=form, book_id=book_id, book=book)
 
 
-@app.route('/delete/<string:book_id>', methods=['GET', 'POST'])
+@app.route("/delete/<string:book_id>", methods=["GET", "POST"])
 def delete(book_id):
-    book = collection.find_one({"_id": ObjectId(book_id)})  # Use ObjectId
+    book = get_book_or_404(book_id)
     form = DeleteBookForm()
 
-    if book:
-        if form.validate_on_submit():
-            collection.delete_one({"_id": ObjectId(book_id)})  # Use ObjectId
-            flash('The book in the database was deleted.')
-            return redirect(url_for('index'))
-        return render_template('delete.html', form=form, book_id=book_id, title=book['title'])
-    else:
-        flash('The book ID is not in the database.')
-        return redirect(url_for('index'))
+    if form.validate_on_submit():
+        collection.delete_one({"_id": book["_id"]})
+        flash("The book in the database was deleted.")
+        return redirect(url_for("index"))
 
-# Updated route for CRUD operations
-@app.route('/crud/<string:operation>/<string:book_id>', methods=['GET', 'POST', 'PUT', 'DELETE'])
-def crud(operation, book_id):
-    book = collection.find_one({"_id": ObjectId(book_id)})
-
-    if operation == 'view':
-        return render_template('view.html', book=book)
-
-    form = EditBookForm()
-
-    if request.method == 'GET':
-        # Handle GET request
-        if operation == 'edit':
-            form.title.data = book['title']
-            return render_template('edit.html', form=form, book_id=book_id)
-        elif operation == 'delete':
-            return render_template('delete.html', form=form, book_id=book_id, title=book['title'])
-        else:
-            flash('Invalid operation.')
-            return redirect(url_for('index'))
-
-    elif request.method == 'POST':
-        # Handle POST request
-        if operation == 'edit' and form.validate_on_submit():
-            title = form.title.data
-            date = datetime.utcnow()
-            collection.update_one({"_id": ObjectId(book_id)}, {"$set": {"title": title, "date": date}})
-            flash('The book in the database was updated.')
-            return redirect(url_for('index'))
-        elif operation == 'delete' and form.validate_on_submit():
-            collection.delete_one({"_id": ObjectId(book_id)})
-            flash('The book in the database was deleted.')
-            return redirect(url_for('index'))
-        else:
-            flash('Invalid operation.')
-            return redirect(url_for('index'))
-
-    elif request.method == 'PUT':
-        # Handle PUT request (using JSON for simplicity)
-        data = request.get_json()
-        title = data.get('title')
-        date = datetime.utcnow()
-        collection.update_one({"_id": ObjectId(book_id)}, {"$set": {"title": title, "date": date}})
-        return jsonify({"message": "Book updated successfully"})
-
-    elif request.method == 'DELETE':
-        # Handle DELETE request (using JSON for simplicity)
-        collection.delete_one({"_id": ObjectId(book_id)})
-        return jsonify({"message": "Book deleted successfully"})
-
-    else:
-        flash('Invalid method.')
-        return redirect(url_for('index'))
+    return render_template("delete.html", form=form, book_id=book_id, title=book["title"])

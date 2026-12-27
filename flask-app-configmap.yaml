@@ -3,5 +3,5 @@ kind: ConfigMap
 metadata:
   name: flask-app-configmap
 data:
-  MONGODB_URI: "mongodb://localhost:27017/"
+  MONGODB_URI: "mongodb://mongo-service:27017/"
 
